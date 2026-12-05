@@ -58,6 +58,13 @@ contributors working in this repository.
 - Maintain compatibility with existing deployment scripts and Docker
   configurations.
 - When increasing the version number for the DFCommonLib also change the version number in program.cs for both TestAppClient and TestAppServer
+- All skills are located in the folder .agents/skills (Git submodule from
+  https://github.com/DarkFactorAS/AISkills). Initialize it with
+  `git submodule update --init --recursive`, or clone with
+  `--recurse-submodules`.
+- When performing Git or GitHub operations, follow the
+  `.agents/skills/git/SKILL.md` workflow for branch naming, commits, safety
+  guardrails, pull requests, and pre-commit checks.
 
 ## Git Workflow Requirements
 
