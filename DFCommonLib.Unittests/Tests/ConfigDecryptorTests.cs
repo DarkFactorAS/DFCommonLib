@@ -101,6 +101,11 @@ public class ConfigDecryptorTests
             CreateNoWindow = true
         };
 
+        // Keep "dotnet run" from leaving MSBuild node/server processes alive that
+        // inherit the redirected pipes and block reading the output to the end.
+        startInfo.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        startInfo.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
+
         startInfo.ArgumentList.Add("run");
         startInfo.ArgumentList.Add("--project");
         startInfo.ArgumentList.Add(projectPath);
@@ -114,13 +119,16 @@ public class ConfigDecryptorTests
         using var process = Process.Start(startInfo);
         Assert.That(process, Is.Not.Null, "Failed to start dotnet process.");
 
-        if (!process!.WaitForExit(120000))
+        var standardOutput = process!.StandardOutput.ReadToEndAsync();
+        var standardError = process.StandardError.ReadToEndAsync();
+
+        if (!process.WaitForExit(120000) || !Task.WaitAll(new Task[] { standardOutput, standardError }, 30000))
         {
             process.Kill(entireProcessTree: true);
             Assert.Fail("ConfigDecryptor process timed out.");
         }
 
-        return new ProcessResult(process.ExitCode, process.StandardOutput.ReadToEnd(), process.StandardError.ReadToEnd());
+        return new ProcessResult(process.ExitCode, standardOutput.Result, standardError.Result);
     }
 
     private static string GetSolutionRoot()

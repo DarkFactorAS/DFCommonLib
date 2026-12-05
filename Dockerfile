@@ -1,5 +1,5 @@
-# Use .Net Core 7 image
-FROM mcr.microsoft.com/dotnet/sdk:7.0 AS build-env
+# Use .NET 11 image
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build-env
 WORKDIR /app
 
 # Copy files
@@ -14,7 +14,7 @@ RUN dotnet dev-certs https -ep /app/out/certificate.pfx -p smurfepoliz
 RUN dotnet dev-certs https --trust
 
 # Build runtime image
-FROM mcr.microsoft.com/dotnet/aspnet:7.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 COPY --from=build-env /app/out .
 ENTRYPOINT ["dotnet", "DFCommonLib.TestApp.dll"]
