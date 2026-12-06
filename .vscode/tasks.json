@@ -9,7 +9,7 @@
 				"build",
 				"${workspaceFolder}/DFCommonLib.TestAppClient/DFCommonLib.TestAppClient.csproj",
 				"--framework",
-				"net9.0",
+				"net11.0",
 				"/property:GenerateFullPaths=true",
 				"/consoleloggerparameters:NoSummary"
 			],
@@ -23,7 +23,7 @@
 				"build",
 				"${workspaceFolder}/DFCommonLib.TestAppServer/DFCommonLib.TestAppServer.csproj",
 				"--framework",
-				"net9.0",
+				"net11.0",
 				"/property:GenerateFullPaths=true",
 				"/consoleloggerparameters:NoSummary"
 			],
@@ -38,7 +38,7 @@
 				"--project",
 				"${workspaceFolder}/DFCommonLib.TestAppServer/DFCommonLib.TestAppServer.csproj",
 				"--framework",
-				"net9.0"
+				"net11.0"
 			],
 			"isBackground": true
 		},
@@ -51,32 +51,32 @@
 				"--project",
 				"${workspaceFolder}/DFCommonLib.TestAppClient/DFCommonLib.TestAppClient.csproj",
 				"--framework",
-				"net9.0"
+				"net11.0"
 			],
 			"isBackground": true
 		},
 		{
 			"label": "run TestAppServer from project dir",
 			"type": "shell",
-			"command": "cd \"${workspaceFolder}/DFCommonLib.TestAppServer\" && dotnet run --framework net9.0",
+			"command": "cd \"${workspaceFolder}/DFCommonLib.TestAppServer\" && dotnet run --framework net11.0",
 			"isBackground": true
 		},
 		{
 			"label": "run TestAppClient from project dir",
 			"type": "shell",
-			"command": "cd \"${workspaceFolder}/DFCommonLib.TestAppClient\" && dotnet run --framework net9.0",
+			"command": "cd \"${workspaceFolder}/DFCommonLib.TestAppClient\" && dotnet run --framework net11.0",
 			"isBackground": true
 		},
 		{
 			"label": "run TestAppServer from project dir",
 			"type": "shell",
-			"command": "cd \"${workspaceFolder}/DFCommonLib.TestAppServer\" && dotnet run --framework net9.0",
+			"command": "cd \"${workspaceFolder}/DFCommonLib.TestAppServer\" && dotnet run --framework net11.0",
 			"isBackground": true
 		},
 		{
 			"label": "run TestAppClient from project dir",
 			"type": "shell",
-			"command": "cd \"${workspaceFolder}/DFCommonLib.TestAppClient\" && dotnet run --framework net9.0",
+			"command": "cd \"${workspaceFolder}/DFCommonLib.TestAppClient\" && dotnet run --framework net11.0",
 			"isBackground": true
 		}
 	]
