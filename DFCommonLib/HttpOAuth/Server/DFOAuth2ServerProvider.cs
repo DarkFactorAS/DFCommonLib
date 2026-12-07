@@ -102,8 +102,16 @@ namespace DFCommonLib.HttpApi.OAuth2
         public ServerOAuth2Provider(
             IServerOAuth2Session sessionProvider,
             IServerOAuth2Repository serverOAuth2Repository,
+            IDFLogger<ServerOAuth2Provider> logger)
+            : this(sessionProvider, serverOAuth2Repository, logger, null)
+        {
+        }
+
+        public ServerOAuth2Provider(
+            IServerOAuth2Session sessionProvider,
+            IServerOAuth2Repository serverOAuth2Repository,
             IDFLogger<ServerOAuth2Provider> logger,
-            OAuth2ClientCache cache = null)
+            OAuth2ClientCache cache)
         {
             _logger = logger;
             _cache = cache ?? new OAuth2ClientCache();
