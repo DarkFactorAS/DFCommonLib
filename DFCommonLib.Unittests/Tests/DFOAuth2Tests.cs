@@ -338,6 +338,76 @@ namespace DFCommonLib.Unittests.OAuth2
             var provider = new ServerOAuth2Provider(sessionProviderMock.Object, repoMock.Object, loggerMock.Object);
             Assert.IsNotNull(provider);
         }
+
+        private static OAuth2ClientModel Client(string id) => new OAuth2ClientModel
+        {
+            ClientId = id, ClientSecret = "s", Scope = "x", TokenIssuer = "i", TokenExpiresInSeconds = 60
+        };
+
+        private static (ServerOAuth2Provider, Mock<IServerOAuth2Repository>, Func<DateTime>, Action<TimeSpan>) Create()
+        {
+            var now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            Func<DateTime> clock = () => now;
+            var repo = new Mock<IServerOAuth2Repository>();
+            var provider = new ServerOAuth2Provider(
+                new Mock<IServerOAuth2Session>().Object, repo.Object,
+                new Mock<IDFLogger<ServerOAuth2Provider>>().Object,
+                new OAuth2ClientCache(clock));
+            return (provider, repo, clock, ts => now = now.Add(ts));
+        }
+
+        private static OAuth2ClientData Data(string id) => new OAuth2ClientData { ClientId = id, ClientSecret = "s", State = "st" };
+
+        [Test]
+        public void UnknownClientTriggersReloadAndSucceeds()
+        {
+            var (provider, repo, _, _) = Create();
+            repo.SetupSequence(r => r.GetOAuth2Clients())
+                .Returns(new List<OAuth2ClientModel> { Client("a") })
+                .Returns(new List<OAuth2ClientModel> { Client("a"), Client("b") });
+            Assert.AreEqual(0, provider.Auth(Data("a")).errorCode);
+            Assert.AreEqual(0, provider.Auth(Data("b")).errorCode);
+            repo.Verify(r => r.GetOAuth2Clients(), Times.Exactly(2));
+        }
+
+        [Test]
+        public void UnknownClientReloadIsThrottled()
+        {
+            var (provider, repo, _, advance) = Create();
+            repo.Setup(r => r.GetOAuth2Clients()).Returns(new List<OAuth2ClientModel> { Client("a") });
+            provider.Auth(Data("x"));
+            provider.Auth(Data("y"));
+            repo.Verify(r => r.GetOAuth2Clients(), Times.Exactly(2)); // initial + one unknown reload
+            advance(TimeSpan.FromSeconds(31));
+            provider.Auth(Data("z"));
+            repo.Verify(r => r.GetOAuth2Clients(), Times.Exactly(3));
+        }
+
+        [Test]
+        public void CacheReloadsAfterFiveMinutes()
+        {
+            var (provider, repo, _, advance) = Create();
+            repo.Setup(r => r.GetOAuth2Clients()).Returns(new List<OAuth2ClientModel> { Client("a") });
+            provider.Auth(Data("a"));
+            advance(TimeSpan.FromMinutes(4));
+            provider.Auth(Data("a"));
+            repo.Verify(r => r.GetOAuth2Clients(), Times.Once());
+            advance(TimeSpan.FromMinutes(2));
+            provider.Auth(Data("a"));
+            repo.Verify(r => r.GetOAuth2Clients(), Times.Exactly(2));
+        }
+
+        [Test]
+        public void FailingReloadKeepsOldCache()
+        {
+            var (provider, repo, _, advance) = Create();
+            repo.SetupSequence(r => r.GetOAuth2Clients())
+                .Returns(new List<OAuth2ClientModel> { Client("a") })
+                .Throws(new InvalidOperationException("db down"));
+            provider.Auth(Data("a"));
+            advance(TimeSpan.FromMinutes(6));
+            Assert.AreEqual(0, provider.Auth(Data("a")).errorCode);
+        }
     }
 
     [TestFixture]

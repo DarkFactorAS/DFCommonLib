@@ -12,6 +12,7 @@ namespace DFCommonLib.HttpApi.OAuth2
     {
         public static void SetupService(IServiceCollection services)
         {
+            services.AddSingleton<OAuth2ClientCache>();
             services.AddTransient<IServerOAuth2Provider, ServerOAuth2Provider>();
             services.AddTransient<IServerOAuth2Repository, ServerOAuth2Repository>();
             services.AddTransient<IServerOAuth2Session, ServerOAuth2Session>();
