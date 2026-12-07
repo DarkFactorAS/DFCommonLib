@@ -25,10 +25,75 @@ namespace DFCommonLib.HttpApi.OAuth2
         OAuth2CodeResponse Code(OAuth2CodeData codeData);
     }
 
+    /// <summary>
+    /// Shared, thread-safe cache of the oauth2 clients. Register as singleton so the
+    /// cache outlives the transient provider.
+    /// </summary>
+    public class OAuth2ClientCache
+    {
+        public static readonly TimeSpan RefreshInterval = TimeSpan.FromMinutes(5);
+        public static readonly TimeSpan UnknownClientReloadInterval = TimeSpan.FromSeconds(30);
+
+        private readonly object _lock = new object();
+        private readonly Func<DateTime> _utcNow;
+        private IList<OAuth2ClientModel> _clients;
+        private DateTime _lastLoadUtc = DateTime.MinValue;
+        private DateTime _lastUnknownReloadUtc = DateTime.MinValue;
+
+        public OAuth2ClientCache() : this(null) { }
+
+        public OAuth2ClientCache(Func<DateTime> utcNow)
+        {
+            _utcNow = utcNow ?? (() => DateTime.UtcNow);
+        }
+
+        public IList<OAuth2ClientModel> Get(Func<IList<OAuth2ClientModel>> loader, IDFLogger<ServerOAuth2Provider> logger)
+        {
+            lock (_lock)
+            {
+                if (_clients == null || _utcNow() - _lastLoadUtc >= RefreshInterval)
+                {
+                    Load(loader, logger);
+                }
+                return _clients;
+            }
+        }
+
+        /// <summary>Reload because an unknown client was seen; throttled.</summary>
+        public IList<OAuth2ClientModel> ReloadForUnknownClient(Func<IList<OAuth2ClientModel>> loader, IDFLogger<ServerOAuth2Provider> logger)
+        {
+            lock (_lock)
+            {
+                var now = _utcNow();
+                if (now - _lastUnknownReloadUtc >= UnknownClientReloadInterval)
+                {
+                    _lastUnknownReloadUtc = now;
+                    Load(loader, logger);
+                }
+                return _clients;
+            }
+        }
+
+        private void Load(Func<IList<OAuth2ClientModel>> loader, IDFLogger<ServerOAuth2Provider> logger)
+        {
+            try
+            {
+                var loaded = loader();
+                _clients = loaded == null ? null : new List<OAuth2ClientModel>(loaded);
+                _lastLoadUtc = _utcNow();
+            }
+            catch (Exception ex)
+            {
+                // keep old cache; retry on next request
+                logger?.LogError($"Failed to reload oauth2 clients: {ex.Message}");
+            }
+        }
+    }
+
     public class ServerOAuth2Provider : IServerOAuth2Provider
     {
         IDFLogger<ServerOAuth2Provider> _logger;
-        IList<OAuth2ClientModel> _oauth2Clients;
+        OAuth2ClientCache _cache;
         IServerOAuth2Session _sessionProvider;
         IServerOAuth2Repository _serverOAuth2Repository;
         const int INVALID_CLIENT_ID = 1001;
@@ -37,20 +102,18 @@ namespace DFCommonLib.HttpApi.OAuth2
         public ServerOAuth2Provider(
             IServerOAuth2Session sessionProvider,
             IServerOAuth2Repository serverOAuth2Repository,
-            IDFLogger<ServerOAuth2Provider> logger)
+            IDFLogger<ServerOAuth2Provider> logger,
+            OAuth2ClientCache cache = null)
         {
             _logger = logger;
-            _oauth2Clients = null;
+            _cache = cache ?? new OAuth2ClientCache();
             _sessionProvider = sessionProvider;
             _serverOAuth2Repository = serverOAuth2Repository;
         }
 
-        private void GetOAuth2Clients()
+        private IList<OAuth2ClientModel> GetOAuth2Clients()
         {
-            if (_oauth2Clients == null)
-            {
-                _oauth2Clients = _serverOAuth2Repository.GetOAuth2Clients();
-            }
+            return _cache.Get(() => _serverOAuth2Repository.GetOAuth2Clients(), _logger);
         }
 
         public string PingServer()
@@ -61,24 +124,19 @@ namespace DFCommonLib.HttpApi.OAuth2
 
         public OAuth2AuthResponse Auth(OAuth2ClientData clientData)
         {
-            GetOAuth2Clients();
-
             if (clientData == null)
             {
                 return ReturnAuthError(INVALID_CLIENT_ID);
             }
 
-            if (_oauth2Clients == null)
+            var clients = GetOAuth2Clients();
+            var client = clients?.FirstOrDefault(c => c.ClientId == clientData.ClientId);
+            if (client == null)
             {
-                return ReturnAuthError(INVALID_CLIENT_ID);
+                // Unknown client: it may have been added recently, reload (throttled)
+                clients = _cache.ReloadForUnknownClient(() => _serverOAuth2Repository.GetOAuth2Clients(), _logger);
+                client = clients?.FirstOrDefault(c => c.ClientId == clientData.ClientId);
             }
-
-            if (_oauth2Clients.Count == 0)
-            {
-                return ReturnAuthError(INVALID_CLIENT_ID);
-            }
-
-            var client = _oauth2Clients.FirstOrDefault(c => c.ClientId == clientData.ClientId);
             if (client == null)
             {
                 return ReturnAuthError(INVALID_CLIENT_ID);
@@ -136,8 +194,7 @@ namespace DFCommonLib.HttpApi.OAuth2
                 return ReturnOAuth2CodeError(INVALID_CREDENTIALS);
             }
 
-            GetOAuth2Clients();
-            var client = _oauth2Clients.FirstOrDefault(c => c.ClientId == sessionClientId);
+            var client = GetOAuth2Clients()?.FirstOrDefault(c => c.ClientId == sessionClientId);
             if (client == null)
             {
                 return ReturnOAuth2CodeError(INVALID_CREDENTIALS);
