@@ -152,6 +152,17 @@ namespace DFCommonLib.HttpApi.OAuth2
 
             if (client.ClientSecret != clientData.ClientSecret)
             {
+                // The secret may have been rotated: refresh (throttled) and re-check
+                clients = _cache.ReloadForUnknownClient(() => _serverOAuth2Repository.GetOAuth2Clients(), _logger);
+                client = clients?.FirstOrDefault(c => c.ClientId == clientData.ClientId);
+                if (client == null)
+                {
+                    return ReturnAuthError(INVALID_CLIENT_ID);
+                }
+            }
+
+            if (client.ClientSecret != clientData.ClientSecret)
+            {
                 return ReturnAuthError(INVALID_CREDENTIALS);
             }
 
