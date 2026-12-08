@@ -134,7 +134,7 @@ namespace DFCommonLib.HttpApi.OAuth2
         {
             if (clientData == null)
             {
-                return ReturnAuthError(INVALID_CLIENT_ID);
+                return ReturnAuthError(INVALID_CLIENT_ID, clientData?.ClientId);
             }
 
             var clients = GetOAuth2Clients();
@@ -147,7 +147,7 @@ namespace DFCommonLib.HttpApi.OAuth2
             }
             if (client == null)
             {
-                return ReturnAuthError(INVALID_CLIENT_ID);
+                return ReturnAuthError(INVALID_CLIENT_ID, clientData?.ClientId);
             }
 
             if (client.ClientSecret != clientData.ClientSecret)
@@ -157,7 +157,7 @@ namespace DFCommonLib.HttpApi.OAuth2
                 client = clients?.FirstOrDefault(c => c.ClientId == clientData.ClientId);
                 if (client == null)
                 {
-                    return ReturnAuthError(INVALID_CLIENT_ID);
+                    return ReturnAuthError(INVALID_CLIENT_ID, clientData?.ClientId);
                 }
             }
 
@@ -240,10 +240,10 @@ namespace DFCommonLib.HttpApi.OAuth2
             return responseCode;
         }
 
-        private OAuth2AuthResponse ReturnAuthError(int errorCode)
+        private OAuth2AuthResponse ReturnAuthError(int errorCode, string clientId = null)
         {
             _logger.LogWarning($"Auth Error: {errorCode}");
-            return ReturnWebAPIError(new OAuth2AuthResponse(), errorCode) as OAuth2AuthResponse;
+            return ReturnWebAPIError(new OAuth2AuthResponse(), errorCode, clientId) as OAuth2AuthResponse;
         }
 
         private OAuth2CodeResponse ReturnOAuth2CodeError(int errorCode)
@@ -252,11 +252,18 @@ namespace DFCommonLib.HttpApi.OAuth2
             return ReturnWebAPIError(new OAuth2CodeResponse(), errorCode) as OAuth2CodeResponse;
         }
 
-        private WebAPIData ReturnWebAPIError(WebAPIData returnObject, int errorCode)
+        private WebAPIData ReturnWebAPIError(WebAPIData returnObject, int errorCode, string clientId = null)
         {
             var sessionClientId = _sessionProvider.GetClientId();
             var message = GetErrorMessage(errorCode);
-            _logger.LogError($"[ClientId:{sessionClientId}] Error Code: {errorCode}, Message: {message}");
+            var logMessage = message;
+            if (errorCode == INVALID_CLIENT_ID)
+            {
+                // Quote the id so a blank id is visible; strip control chars to avoid log injection
+                var safeId = new string((clientId ?? string.Empty).Where(ch => !char.IsControl(ch)).ToArray());
+                logMessage = $"{message} '{safeId}'";
+            }
+            _logger.LogError("[ClientId:{0}] Error Code: {1}, Message: {2}", sessionClientId, errorCode, logMessage);
 
             returnObject.errorCode = errorCode;
             returnObject.message = message;
