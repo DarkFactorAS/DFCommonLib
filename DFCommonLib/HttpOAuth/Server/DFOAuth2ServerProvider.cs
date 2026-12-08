@@ -263,7 +263,7 @@ namespace DFCommonLib.HttpApi.OAuth2
                 var safeId = new string((clientId ?? string.Empty).Where(ch => !char.IsControl(ch)).ToArray());
                 logMessage = $"{message} '{safeId}'";
             }
-            _logger.LogError($"[ClientId:{sessionClientId}] Error Code: {errorCode}, Message: {logMessage}");
+            _logger.LogError("[ClientId:{0}] Error Code: {1}, Message: {2}", sessionClientId, errorCode, logMessage);
 
             returnObject.errorCode = errorCode;
             returnObject.message = message;
