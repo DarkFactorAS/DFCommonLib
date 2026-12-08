@@ -22,6 +22,12 @@ namespace DFCommonLib.Unittests.Database
             reader = new BaseDbDataReader(mockReader.Object);
         }
 
+        [TearDown]
+        public void TearDown()
+        {
+            reader?.Dispose();
+        }
+
         [Test]
         public void Constructor_WithNullReader_ShouldThrowArgumentNullException()
         {
