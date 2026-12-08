@@ -3,7 +3,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.Swagger;
 
 namespace DFCommonLib.HttpApi.OAuth2
@@ -52,22 +52,9 @@ namespace DFCommonLib.HttpApi.OAuth2
                     Type = SecuritySchemeType.ApiKey,
                     Scheme = OAuth2Static.AuthenticationScheme
                 });
-                c.AddSecurityRequirement(new OpenApiSecurityRequirement
+                c.AddSecurityRequirement(document => new OpenApiSecurityRequirement
                 {
-                    {
-                        new OpenApiSecurityScheme
-                        {
-                            Reference = new OpenApiReference
-                            {
-                                Type = ReferenceType.SecurityScheme,
-                                Id = OAuth2Static.AuthenticationScheme
-                            },
-                            Scheme = OAuth2Static.AuthenticationScheme,
-                            Name = OAuth2Static.AuthenticationScheme,
-                            In = ParameterLocation.Header
-                        },
-                        new string[] {}
-                    }
+                    [new OpenApiSecuritySchemeReference(OAuth2Static.AuthenticationScheme, document)] = new List<string>()
                 });
             });
         }
