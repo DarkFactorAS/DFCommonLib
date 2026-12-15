@@ -2,7 +2,11 @@ using DFCommonLib.Utils;
 using System.Text.Json;
 using DFCommonLib.ConfigEncryptor;
 
-const string KeyEnvironmentVariable = "DFCOMMONLIB_ENCRYPTIONKEY";
+// DFCommonLib_EncryptionKey is the established name (CI workflow, docs). The
+// upper-case variant is also accepted; environment variable names are
+// case-sensitive on Linux, so both are checked explicitly.
+const string KeyEnvironmentVariable = "DFCommonLib_EncryptionKey";
+const string KeyEnvironmentVariableUpper = "DFCOMMONLIB_ENCRYPTIONKEY";
 
 if (args.Length == 0)
 {
@@ -15,7 +19,12 @@ if (args[0] is "--file" or "-f")
     var envKey = Environment.GetEnvironmentVariable(KeyEnvironmentVariable);
     if (string.IsNullOrWhiteSpace(envKey))
     {
-        Console.Error.WriteLine($"Encryption key is required. Pass it as the first argument or set {KeyEnvironmentVariable}.");
+        envKey = Environment.GetEnvironmentVariable(KeyEnvironmentVariableUpper);
+    }
+
+    if (string.IsNullOrWhiteSpace(envKey))
+    {
+        Console.Error.WriteLine($"Encryption key is required. Pass it as the first argument or set {KeyEnvironmentVariable} (or {KeyEnvironmentVariableUpper}).");
         return 1;
     }
 
@@ -147,7 +156,7 @@ static int RunFileMode(string key, string filePath, string[] trailingArgs)
 static void PrintUsage()
 {
     Console.WriteLine("Usage:");
-    Console.WriteLine("  dfconfig-encrypt --file <configFilePath> [--out [outputFilePath]]   (key read from DFCOMMONLIB_ENCRYPTIONKEY)");
+    Console.WriteLine("  dfconfig-encrypt --file <configFilePath> [--out [outputFilePath]]   (key read from DFCommonLib_EncryptionKey or DFCOMMONLIB_ENCRYPTIONKEY)");
     Console.WriteLine("  dfconfig-encrypt <encryptionKey> <value>");
     Console.WriteLine("  dfconfig-encrypt <encryptionKey> --file <configFilePath> [--out [outputFilePath]]");
     Console.WriteLine("(dfconfig-encrypt is equivalent to: dotnet run --project DFCommonLib.ConfigEncryptor --)");
