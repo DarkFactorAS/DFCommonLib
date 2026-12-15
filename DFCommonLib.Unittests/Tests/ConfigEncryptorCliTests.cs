@@ -7,6 +7,7 @@ namespace DFCommonLib.Unittests;
 public class ConfigEncryptorCliTests
 {
     private const string KeyEnv = "DFCOMMONLIB_ENCRYPTIONKEY";
+    private const string MixedCaseKeyEnv = "DFCommonLib_EncryptionKey";
     private const string Key = "cli-test-key-do-not-use";
     private const string Secret = "super-secret-password-123";
     private const string ConfigJson = "{\"AppName\":\"TestApp\",\"Db\":{\"Password\":\"" + Secret + "\"}}";
@@ -133,6 +134,7 @@ public class ConfigEncryptorCliTests
 
         // Never inherit the key from the CI environment.
         startInfo.Environment.Remove(KeyEnv);
+        startInfo.Environment.Remove(MixedCaseKeyEnv);
         if (environment != null)
         {
             foreach (var (name, value) in environment)
