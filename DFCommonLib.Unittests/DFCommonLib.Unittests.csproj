@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DFCommonLib\DFCommonLib.csproj" />
+    <ProjectReference Include="..\DFCommonLib.ConfigEncryptor\DFCommonLib.ConfigEncryptor.csproj" />
     <None Update="Config/appsettings.Development.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Config/appsettings.Encrypted.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

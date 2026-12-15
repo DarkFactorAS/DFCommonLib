@@ -1,6 +1,6 @@
 using DFCommonLib.Utils;
 using System.Text.Json;
-using System.Text.Json.Nodes;
+using DFCommonLib.ConfigEncryptor;
 
 if (args.Length < 2)
 {
@@ -60,22 +60,7 @@ if (args[1] is "--file" or "-f")
     try
     {
         var fileContent = File.ReadAllText(filePath);
-        var root = JsonNode.Parse(fileContent) as JsonObject;
-        if (root == null)
-        {
-            Console.Error.WriteLine("Config file must contain a JSON object at the root.");
-            return 1;
-        }
-
-        EncryptJsonObject(root, encryptionKey);
-        root["IsConfigEncrypted"] = true;
-
-        var options = new JsonSerializerOptions
-        {
-            WriteIndented = true
-        };
-
-        var encryptedContent = root.ToJsonString(options);
+        var encryptedContent = ConfigFileEncryptor.EncryptJson(fileContent, encryptionKey);
         if (writeOutputFile)
         {
             var encryptedFilePath = string.IsNullOrWhiteSpace(outputFilePathArg)
@@ -97,6 +82,11 @@ if (args[1] is "--file" or "-f")
         return 1;
     }
     catch (ArgumentException ex)
+    {
+        Console.Error.WriteLine($"Error: {ex.Message}");
+        return 1;
+    }
+    catch (InvalidOperationException ex)
     {
         Console.Error.WriteLine($"Error: {ex.Message}");
         return 1;
@@ -134,68 +124,4 @@ static string BuildEncryptedFilePath(string inputFilePath)
     var directory = Path.GetDirectoryName(inputFilePath) ?? string.Empty;
     var fileName = Path.GetFileName(inputFilePath);
     return Path.Combine(directory, $"encrypted-{fileName}");
-}
-
-static void EncryptJsonObject(JsonObject jsonObject, string encryptionKey)
-{
-    foreach (var property in jsonObject.ToList())
-    {
-        if (property.Value is null)
-        {
-            continue;
-        }
-
-        if (property.Value is JsonObject childObject)
-        {
-            EncryptJsonObject(childObject, encryptionKey);
-            continue;
-        }
-
-        if (property.Value is JsonArray childArray)
-        {
-            EncryptJsonArray(childArray, encryptionKey);
-            continue;
-        }
-
-        if (property.Value is JsonValue jsonValue &&
-            !property.Key.Equals("AppName", StringComparison.OrdinalIgnoreCase) &&
-            !property.Key.Equals("AppVersion", StringComparison.OrdinalIgnoreCase) &&
-            !property.Key.Equals("EncryptionKey", StringComparison.OrdinalIgnoreCase) &&
-            jsonValue.TryGetValue<string>(out var stringValue) &&
-            !string.IsNullOrWhiteSpace(stringValue))
-        {
-            jsonObject[property.Key] = DFCrypt.Encrypt(stringValue, encryptionKey);
-        }
-    }
-}
-
-static void EncryptJsonArray(JsonArray jsonArray, string encryptionKey)
-{
-    for (var index = 0; index < jsonArray.Count; index++)
-    {
-        var item = jsonArray[index];
-        if (item is null)
-        {
-            continue;
-        }
-
-        if (item is JsonObject childObject)
-        {
-            EncryptJsonObject(childObject, encryptionKey);
-            continue;
-        }
-
-        if (item is JsonArray childArray)
-        {
-            EncryptJsonArray(childArray, encryptionKey);
-            continue;
-        }
-
-        if (item is JsonValue jsonValue &&
-            jsonValue.TryGetValue<string>(out var stringValue) &&
-            !string.IsNullOrWhiteSpace(stringValue))
-        {
-            jsonArray[index] = DFCrypt.Encrypt(stringValue, encryptionKey);
-        }
-    }
 }
