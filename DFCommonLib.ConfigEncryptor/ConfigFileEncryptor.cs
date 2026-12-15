@@ -6,6 +6,8 @@ namespace DFCommonLib.ConfigEncryptor;
 
 public static class ConfigFileEncryptor
 {
+    private const string EncryptedMarkerKey = "IsConfigEncrypted";
+
     public static string EncryptJson(string json, string encryptionKey)
     {
         if (string.IsNullOrWhiteSpace(encryptionKey))
@@ -16,14 +18,23 @@ public static class ConfigFileEncryptor
         var root = JsonNode.Parse(json) as JsonObject
             ?? throw new ArgumentException("Config file must contain a JSON object at the root.");
 
-        if (root["IsConfigEncrypted"] is JsonValue flag &&
-            flag.TryGetValue<bool>(out var encrypted) && encrypted)
+        var markerKeys = root
+            .Where(property => property.Key.Equals(EncryptedMarkerKey, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        if (markerKeys.Any(property => property.Value is JsonValue flag &&
+            flag.TryGetValue<bool>(out var encrypted) && encrypted))
         {
             throw new InvalidOperationException("Config is already encrypted (IsConfigEncrypted=true).");
         }
 
+        foreach (var marker in markerKeys)
+        {
+            root.Remove(marker.Key);
+        }
+
         EncryptJsonObject(root, encryptionKey);
-        root["IsConfigEncrypted"] = true;
+        root[EncryptedMarkerKey] = true;
 
         return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
     }
