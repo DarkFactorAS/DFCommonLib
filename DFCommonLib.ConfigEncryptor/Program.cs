@@ -157,10 +157,9 @@ static int RunFileMode(string key, string filePath, string[] trailingArgs)
 static void PrintUsage()
 {
     Console.WriteLine("Usage:");
-    Console.WriteLine("  dfconfig-encrypt --file <configFilePath> [--out [outputFilePath]]   (key read from DFCommonLib_EncryptionKey or DFCOMMONLIB_ENCRYPTIONKEY)");
-    Console.WriteLine("  dfconfig-encrypt <encryptionKey> <value>");
-    Console.WriteLine("  dfconfig-encrypt <encryptionKey> --file <configFilePath> [--out [outputFilePath]]");
-    Console.WriteLine("(dfconfig-encrypt is equivalent to: dotnet run --project DFCommonLib.ConfigEncryptor --)");
+    Console.WriteLine("  dotnet run --project DFCommonLib.ConfigEncryptor -- --file <configFilePath> [--out [outputFilePath]]   (key read from DFCommonLib_EncryptionKey or DFCOMMONLIB_ENCRYPTIONKEY)");
+    Console.WriteLine("  dotnet run --project DFCommonLib.ConfigEncryptor -- <encryptionKey> <value>");
+    Console.WriteLine("  dotnet run --project DFCommonLib.ConfigEncryptor -- <encryptionKey> --file <configFilePath> [--out [outputFilePath]]");
 }
 
 static void WriteFileAtomically(string targetPath, string content)
