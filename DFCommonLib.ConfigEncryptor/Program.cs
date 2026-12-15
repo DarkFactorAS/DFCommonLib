@@ -117,8 +117,9 @@ static int RunFileMode(string key, string filePath, string[] trailingArgs)
 
     try
     {
-        // The whole file is read and encrypted before anything is written,
-        // so --out may safely point at the input file (in-place encryption).
+        // The whole file is read and encrypted before anything is written, and
+        // the output is written to a temporary file that atomically replaces the
+        // target, so --out may safely point at the input file (in-place encryption).
         var fileContent = File.ReadAllText(filePath);
         var encryptedContent = ConfigFileEncryptor.EncryptJson(fileContent, key);
         if (writeOutputFile)
@@ -126,7 +127,7 @@ static int RunFileMode(string key, string filePath, string[] trailingArgs)
             var encryptedFilePath = string.IsNullOrWhiteSpace(outputFilePathArg)
                 ? BuildEncryptedFilePath(filePath)
                 : outputFilePathArg;
-            File.WriteAllText(encryptedFilePath, encryptedContent + Environment.NewLine);
+            WriteFileAtomically(encryptedFilePath, encryptedContent + Environment.NewLine);
             Console.WriteLine($"Encrypted configuration values written to '{encryptedFilePath}'.");
         }
         else
@@ -160,6 +161,35 @@ static void PrintUsage()
     Console.WriteLine("  dfconfig-encrypt <encryptionKey> <value>");
     Console.WriteLine("  dfconfig-encrypt <encryptionKey> --file <configFilePath> [--out [outputFilePath]]");
     Console.WriteLine("(dfconfig-encrypt is equivalent to: dotnet run --project DFCommonLib.ConfigEncryptor --)");
+}
+
+static void WriteFileAtomically(string targetPath, string content)
+{
+    // Write to a temporary file in the same directory (same volume) and then
+    // move it over the target, so an interruption never leaves the target
+    // empty or partially written.
+    var fullTargetPath = Path.GetFullPath(targetPath);
+    var directory = Path.GetDirectoryName(fullTargetPath) ?? Directory.GetCurrentDirectory();
+    var tempPath = Path.Combine(directory, $".{Path.GetFileName(fullTargetPath)}.{Guid.NewGuid():N}.tmp");
+    try
+    {
+        using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        using (var writer = new StreamWriter(stream))
+        {
+            writer.Write(content);
+            writer.Flush();
+            stream.Flush(flushToDisk: true);
+        }
+
+        File.Move(tempPath, fullTargetPath, overwrite: true);
+    }
+    finally
+    {
+        if (File.Exists(tempPath))
+        {
+            File.Delete(tempPath);
+        }
+    }
 }
 
 static string BuildEncryptedFilePath(string inputFilePath)
