@@ -16,6 +16,7 @@
     <Description>Encrypts DFCommonLib JSON configuration files (AES-GCM via DFCrypt). Key from first argument or DFCOMMONLIB_ENCRYPTIONKEY.</Description>
     <RepositoryUrl>https://github.com/DarkFactorAS/DFCommonLib</RepositoryUrl>
     <IsPackable>true</IsPackable>
+    <PackageOutputPath>$(MSBuildProjectDirectory)/nupkg</PackageOutputPath>
   </PropertyGroup>
 
   <ItemGroup>

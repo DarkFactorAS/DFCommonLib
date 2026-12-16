@@ -1,0 +1,64 @@
+# Builds, tests, packs and publishes the dfconfig-encrypt .NET tool to the DarkFactorAS GitHub NuGet feed.
+
+name: Deploy ConfigEncryptor tool
+permissions:
+  contents: read
+  packages: write
+
+on:
+
+  release:
+    types: [published]
+
+  pull_request:
+    types: [closed]
+    branches: ["master"]
+
+  workflow_dispatch:
+
+jobs:
+  deploy:
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+    - uses: actions/checkout@v3
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v3
+      with:
+        dotnet-version: 11.0.x
+
+    # The root NuGet.config (cleared sources) does not define DarkFactorAS, so add it there.
+    - name: Add GitHub nuget repository
+      env:
+        NUGET_USERNAME: ${{ secrets.NUGET_USERNAME }}
+        NUGET_TOKEN: ${{ secrets.NUGET_TOKEN }}
+      run: dotnet nuget add source https://nuget.pkg.github.com/DarkFactorAS/index.json --name DarkFactorAS --username "$NUGET_USERNAME" --password "$NUGET_TOKEN" --store-password-in-clear-text --configfile ./NuGet.config
+
+    - name: Restore dependencies
+      run: dotnet restore DFCommonLib.ConfigEncryptor/DFCommonLib.ConfigEncryptor.csproj
+
+    - name: Build
+      run: dotnet build DFCommonLib.ConfigEncryptor/DFCommonLib.ConfigEncryptor.csproj -c Release --no-restore
+
+    - name: Test
+      run: dotnet test DFCommonLib.Unittests/DFCommonLib.Unittests.csproj -c Release --filter "FullyQualifiedName~ConfigFileEncryptorTests|FullyQualifiedName~ConfigEncryptorCliTests"
+
+    - name: Pack
+      run: dotnet pack DFCommonLib.ConfigEncryptor/DFCommonLib.ConfigEncryptor.csproj -c Release --no-build
+
+    - name: Smoke test tool
+      env:
+        DFCOMMONLIB_ENCRYPTIONKEY: smoke-test-dummy-key-not-a-secret
+      run: |
+        set -euo pipefail
+        dotnet tool install --tool-path ./.tools --add-source DFCommonLib.ConfigEncryptor/nupkg DFCommonLib.ConfigEncryptor
+        echo '{"AppName":"Smoke","Secret":"value"}' > "$RUNNER_TEMP/smoke.json"
+        ./.tools/dfconfig-encrypt --file "$RUNNER_TEMP/smoke.json" --out "$RUNNER_TEMP/smoke.json"
+        grep '"IsConfigEncrypted": true' "$RUNNER_TEMP/smoke.json"
+
+    - name: Deploy
+      env:
+        NUGET_TOKEN: ${{ secrets.NUGET_TOKEN }}
+      run: dotnet nuget push "DFCommonLib.ConfigEncryptor/nupkg/*.nupkg" --api-key "$NUGET_TOKEN" --source "DarkFactorAS" --skip-duplicate
