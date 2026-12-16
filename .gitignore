@@ -90,3 +90,4 @@ appsettings.encrypted*.json
 appsettings.cleartext*.json
 VSCode.meta
 settings.json
+nupkg/

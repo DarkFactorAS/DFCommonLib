@@ -9,6 +9,4 @@ if [[ -z "$ENCRYPTION_KEY" ]]; then
 	exit 1
 fi
 
-echo "encryption key: $ENCRYPTION_KEY"
-
-dotnet run --project "../DFCommonLib.ConfigEncryptor/DFCommonLib.ConfigEncryptor.csproj" -- $ENCRYPTION_KEY --file appsettings.cleartext.json --out appsettings.encrypted.out.json
+DFCOMMONLIB_ENCRYPTIONKEY="$ENCRYPTION_KEY" dotnet run --project "../DFCommonLib.ConfigEncryptor/DFCommonLib.ConfigEncryptor.csproj" -- --file appsettings.cleartext.json --out appsettings.encrypted.out.json
