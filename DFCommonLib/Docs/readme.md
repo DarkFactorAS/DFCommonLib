@@ -16,12 +16,22 @@ Version Change:
 
 ### Install
 
+Use a temporary NuGet config so the token is never written to your user-level `NuGet.Config`:
+
 ```bash
+NUGET_TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$NUGET_TMP_DIR"' EXIT
+NUGET_TMP_CONFIG="$NUGET_TMP_DIR/nuget.config"
+printf '<?xml version="1.0" encoding="utf-8"?>\n<configuration />\n' > "$NUGET_TMP_CONFIG"
 dotnet nuget add source https://nuget.pkg.github.com/DarkFactorAS/index.json \
-  --name DarkFactorAS --username <user> --password <token with read:packages> \
+  --configfile "$NUGET_TMP_CONFIG" \
+  --name DarkFactorAS --username <user> --password "$NUGET_TOKEN" \
   --store-password-in-clear-text
-dotnet tool install --global DFCommonLib.ConfigEncryptor
+dotnet tool install --global DFCommonLib.ConfigEncryptor --configfile "$NUGET_TMP_CONFIG"
+rm -rf "$NUGET_TMP_DIR"
 ```
+
+`NUGET_TOKEN` is a GitHub token with `read:packages`. The temporary config holds it only until the install finishes and is then deleted.
 
 ### Usage
 
