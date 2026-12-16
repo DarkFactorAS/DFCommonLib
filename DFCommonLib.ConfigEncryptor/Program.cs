@@ -170,14 +170,36 @@ static void WriteFileAtomically(string targetPath, string content)
     var fullTargetPath = Path.GetFullPath(targetPath);
     var directory = Path.GetDirectoryName(fullTargetPath) ?? Directory.GetCurrentDirectory();
     var tempPath = Path.Combine(directory, $".{Path.GetFileName(fullTargetPath)}.{Guid.NewGuid():N}.tmp");
+    // On Unix the replacement is a new inode, so it would otherwise get the
+    // umask's default permissions and could widen e.g. a 0600 secret file.
+    // Create the temp file owner-only and then apply the original mode.
+    UnixFileMode? existingMode = !OperatingSystem.IsWindows() && File.Exists(fullTargetPath)
+        ? File.GetUnixFileMode(fullTargetPath)
+        : null;
     try
     {
-        using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        var options = new FileStreamOptions
+        {
+            Mode = FileMode.CreateNew,
+            Access = FileAccess.Write,
+            Share = FileShare.None,
+        };
+        if (existingMode.HasValue)
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
+        using (var stream = new FileStream(tempPath, options))
         using (var writer = new StreamWriter(stream))
         {
             writer.Write(content);
             writer.Flush();
             stream.Flush(flushToDisk: true);
+        }
+
+        if (existingMode.HasValue && !OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(tempPath, existingMode.Value);
         }
 
         File.Move(tempPath, fullTargetPath, overwrite: true);
