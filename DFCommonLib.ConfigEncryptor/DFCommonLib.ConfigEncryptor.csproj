@@ -7,6 +7,17 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>dfconfig-encrypt</ToolCommandName>
+    <PackageId>DFCommonLib.ConfigEncryptor</PackageId>
+    <Version>1.0.0</Version>
+    <Authors>DarkFactorAS</Authors>
+    <Description>Encrypts DFCommonLib JSON configuration files (AES-GCM via DFCrypt). Key from first argument or DFCOMMONLIB_ENCRYPTIONKEY.</Description>
+    <RepositoryUrl>https://github.com/DarkFactorAS/DFCommonLib</RepositoryUrl>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\DFCommonLib\DFCommonLib.csproj" />
   </ItemGroup>
