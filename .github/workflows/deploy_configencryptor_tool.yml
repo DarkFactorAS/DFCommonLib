@@ -18,6 +18,8 @@ on:
 
 jobs:
   deploy:
+    # Only publish after a merged PR; skip PRs closed without merging.
+    if: github.event_name != 'pull_request' || github.event.pull_request.merged == true
 
     runs-on: ubuntu-latest
     timeout-minutes: 10
